@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DOOM Assistant</title>
+  <style>
+    body { margin:0; background:#0b0f14; color:#e6edf3; font-family:system-ui,sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; gap:10px; padding:16px; box-sizing:border-box; }
+    .box { width:100%; max-width:480px; display:flex; flex-direction:column; gap:8px; }
+    .row { display:flex; gap:8px; }
+    input, select { flex:1; background:#111822; color:#e6edf3; border:1px solid #263241; border-radius:10px; padding:10px 12px; font-size:13px; }
+    #log { width:100%; max-width:480px; height:40vh; overflow-y:auto; background:#111822; border:1px solid #1f2937; border-radius:12px; padding:12px; line-height:1.65; }
+    button { background:#00e5a3; color:#06120e; border:none; border-radius:999px; padding:12px 22px; font-size:16px; font-weight:700; cursor:pointer; }
+    button.sm { border-radius:10px; padding:10px 14px; font-size:13px; }
+    .status { font-size:13px; color:#8b949e; }
+  </style>
+</head>
+<body>
+  <div class="status" id="status">جاهز (Groq + ElevenLabs)</div>
+
+  <div class="box">
+    <div class="row">
+      <input id="groqKey" type="password" placeholder="Groq API Key (gsk_...)" />
+      <button class="sm" id="saveKeys">حفظ</button>
+    </div>
+    <div class="row">
+      <input id="elevenKey" type="password" placeholder="ElevenLabs API Key" />
+      <input id="voiceId" type="text" placeholder="Voice ID" />
+    </div>
+    <div class="row">
+      <select id="groqModel">
+        <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
+        <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="log"></div>
+  <button id="mic">🎙️ تكلّم</button>
+
+  <script>
+    const log = document.getElementById("log");
+    const status = document.getElementById("status");
+    const micBtn = document.getElementById("mic");
+    const groqInput = document.getElementById("groqKey");
+    const elevenInput = document.getElementById("elevenKey");
+    const voiceInput = document.getElementById("voiceId");
+    const modelSelect = document.getElementById("groqModel");
+
+    groqInput.value = localStorage.getItem("DOOM_GROQ_KEY") || "";
+    elevenInput.value = localStorage.getItem("DOOM_ELEVEN_KEY") || "";
+    voiceInput.value = localStorage.getItem("DOOM_VOICE_ID") || "21m00Tcm4TlvDq8ikWAM";
+    modelSelect.value = localStorage.getItem("DOOM_GROQ_MODEL") || "openai/gpt-oss-120b";
+
+    document.getElementById("saveKeys").onclick = () => {
+      localStorage.setItem("DOOM_GROQ_KEY", groqInput.value.trim());
+      localStorage.setItem("DOOM_ELEVEN_KEY", elevenInput.value.trim());
+      localStorage.setItem("DOOM_VOICE_ID", voiceInput.value.trim() || "21m00Tcm4TlvDq8ikWAM");
+      localStorage.setItem("DOOM_GROQ_MODEL", modelSelect.value);
+      status.textContent = "تم حفظ الإعدادات محلياً";
+    };
+
+    function addMsg(who, text) {
+      const d = document.createElement("div");
+      d.innerHTML = `<strong>${who}:</strong> ${text}`;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function speakFallback(text) {
+      if (!("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ar-EG";
+      speechSynthesis.speak(u);
+    }
+
+    async function speakElevenLabs(text) {
+      const key = (localStorage.getItem("DOOM_ELEVEN_KEY") || elevenInput.value || "").trim();
+      const voiceId = (localStorage.getItem("DOOM_VOICE_ID") || voiceInput.value || "21m00Tcm4TlvDq8ikWAM").trim();
+      if (!key) return speakFallback(text);
+
+      try {
+        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "xi-api-key": key
+          },
+          body: JSON.stringify({
+            text,
+            model_id: "eleven_multilingual_v2"
+          })
+        });
+        if (!res.ok) throw new Error("ElevenLabs error");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = () => URL.revokeObjectURL(url);
+        await audio.play();
+      } catch {
+        speakFallback(text);
+      }
+    }
+
+    async function askGroq(prompt) {
+      const key = (localStorage.getItem("DOOM_GROQ_KEY") || groqInput.value || "").trim();
+      const model = localStorage.getItem("DOOM_GROQ_MODEL") || modelSelect.value;
+      if (!key) return "اكتب مفتاح Groq واحفظه الأول.";
+
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: "أنت مساعد صوتي باسم DOOM. أجب باختصار وبوضوح مناسب للنطق." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.6
+        })
+      });
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content?.trim() || "تعذر الحصول على رد من Groq.";
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    micBtn.onclick = () => {
+      if (!SpeechRec) return alert("المتصفح لا يدعم التعرف الصوتي");
+      const rec = new SpeechRec();
+      rec.lang = "ar-EG";
+      status.textContent = "بيسمعك...";
+      rec.onresult = async (e) => {
+        const text = e.results[0][0].transcript;
+        addMsg("أنت", text);
+        status.textContent = "جاري التفكير (Groq)...";
+        const reply = await askGroq(text);
+        addMsg("DOOM", reply);
+        status.textContent = "جاري النطق (ElevenLabs)...";
+        await speakElevenLabs(reply);
+        status.textContent = "جاهز";
+      };
+      rec.onerror = () => status.textContent = "حصل خطأ في المايك";
+      rec.onend = () => { if (status.textContent.includes("بيسمعك")) status.textContent = "جاهز"; };
+      rec.start();
+    };
+  </script>
+</body>
+</html>
