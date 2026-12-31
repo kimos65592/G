@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>DOOM // OS HUD v4</title>
+  <style>
+    :root {
+      --bg: #040807; --panel: #09110e; --panel2: #0d1813; --border: #1b3429;
+      --border-b: #386c53; --pri: #59e59c; --pri-dim: #359e69; --pri-gho: #132b20;
+      --acc: #9cf8b5; --acc2: #e4ba75; --green: #52d79d; --red: #ff4d5e;
+      --text: #d6d9de; --text-dim: #7b7f88; --text-med: #a4a8b1;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Bahnschrift", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+    body { display: flex; flex-direction: column; gap: 7px; padding: 8px; background: radial-gradient(circle at 50% 14%, rgba(89,229,156,0.08) 0%, transparent 45%), var(--bg); }
+    .hud-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-top: 2px solid var(--pri-dim); border-radius: 6px; padding: 7px 10px; flex-shrink: 0; }
+    .brand-title { display: flex; align-items: center; gap: 7px; font-weight: 800; letter-spacing: 1.5px; color: var(--pri); font-size: 13px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pri); box-shadow: 0 0 8px var(--pri); }
+    .meta-bar { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11px; color: var(--text-med); flex-shrink: 0; }
+    .pill { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border-b); background: var(--panel2); color: var(--pri); }
+    .pill.listening { color: var(--green); border-color: var(--green); }
+    .pill.thinking { color: var(--acc2); border-color: var(--acc2); }
+    .pill.speaking { color: var(--acc); border-color: var(--acc); }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; flex-shrink: 0; }
+    .tab-btn { background: var(--panel); color: var(--text-med); border: 1px solid var(--border); border-radius: 6px; padding: 7px 4px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: var(--pri-gho); color: var(--pri); border-color: var(--pri); }
+    .workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .tab-pane { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 7px; }
+    .tab-pane.active { display: flex; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 9px; }
+    .stage { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+    .avatar-ring { width: 108px; height: 108px; border-radius: 50%; padding: 4px; border: 2px solid var(--border-b); background: #050a08; display: flex; align-items: center; justify-content: center; }
+    .avatar-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: none; }
+    .core-dot { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, var(--acc), var(--pri-dim)); }
+    #log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .msg { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+    .msg.user { border-right: 3px solid var(--acc2); }
+    .msg.ai { border-right: 3px solid var(--pri); }
+    .msg.sys { border-right: 3px solid var(--text-dim); font-size: 11px; color: var(--text-med); }
+    .sender { font-size: 10px; font-weight: 700; color: var(--pri); margin-bottom: 2px; }
+    .scroll-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; gap: 6px; align-items: center; }
+    input, select { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 9px; font-size: 12px; outline: none; }
+    .btn { border: 1px solid var(--border-b); border-radius: 6px; padding: 8px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: var(--panel2); color: var(--text); white-space: nowrap; }
+    .btn-pri { background: var(--pri); color: #040807; border-color: var(--pri); }
+    .btn-stop { background: rgba(255,77,94,0.14); color: var(--red); border-color: rgba(255,77,94,0.45); }
+    .composer { display: flex; gap: 6px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <header class="hud-header">
+    <div class="brand-title"><span class="dot"></span><span>DOOM // OS</span></div>
+    <div class="row">
+      <span class="pill" id="statePill">IDLE</span>
+      <button class="btn" id="wakeBtn">Wake: OFF</button>
+    </div>
+  </header>
+
+  <div class="meta-bar">
+    <span id="clockLabel">--:--</span>
+    <span id="locLabel">العنوان: غير محدد</span>
+    <button class="btn" style="padding:3px 7px;" id="locBtn">تحديد الموقع</button>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="hud">HUD</button>
+    <button class="tab-btn" data-tab="bridge">أندرويد/إشعارات</button>
+    <button class="tab-btn" data-tab="diag">فحص</button>
+    <button class="tab-btn" data-tab="config">إعدادات</button>
+  </nav>
+
+  <main class="workspace">
+    <section class="tab-pane active" id="pane-hud">
+      <div class="card stage">
+        <div class="avatar-ring" id="avatarRing">
+          <img id="avatarImg" alt="DOOM" />
+          <div class="core-dot" id="coreDot"></div>
+        </div>
+        <div class="row" style="font-size:11px;color:var(--text-dim);">
+          <span id="statusText">جاهز</span>
+          <span>·</span>
+          <button class="btn" style="padding:3px 8px;" id="runDiagQuick">فحص حقيقي</button>
+        </div>
+      </div>
+      <div class="card" id="log"></div>
+      <div class="composer">
+        <input id="textInput" type="text" placeholder="مثال: الساعة كام / فين مكاني / افتح واتساب / اقرأ الإشعارات..." />
+        <button class="btn btn-pri" id="sendBtn">إرسال</button>
+        <button class="btn" id="micBtn">🎙️</button>
+        <button class="btn btn-stop" id="stopBtn">■</button>
+      </div>
+    </section>
+
+    <section class="tab-pane" id="pane-bridge">
+      <div class="card row">
+        <input id="pkgInput" type="text" placeholder="اسم التطبيق أو package (مثال: com.whatsapp)" />
+        <button class="btn btn-pri" id="openAppBtn">فتح تطبيق</button>
+      </div>
+      <div class="card row">
+        <input id="uiActionInput" type="text" placeholder="أمر داخل التطبيق (مثال: click:إرسال أو scroll:down)" />
+        <button class="btn" id="uiActionBtn">إرسال للجسر</button>
+      </div>
+      <div class="card row">
+        <button class="btn" id="refreshNotifBtn" style="flex:1;">قراءة آخر الإشعارات ( عبر Bridge )</button>
+        <span class="pill" id="bridgeBadge">BRIDGE: OFF</span>
+      </div>
+      <div class="scroll-list" id="notifList">
+        <div class="card" style="font-size:12px;color:var(--text-dim);">
+          قراءة الإشعارات وفتح التطبيقات والتفاعل داخلها تحتاج ربط <code>window.AndroidBridge</code> داخل الـ APK (NotificationListenerService + AccessibilityService).
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-pane" id="pane-diag">
+      <div class="card row">
+        <button class="btn btn-pri" id="runDiagBtn" style="flex:1;">تشغيل فحص ذاتي حقيقي</button>
+      </div>
+      <div class="scroll-list" id="diagList"></div>
+    </section>
+
+    <section class="tab-pane" id="pane-config">
+      <div class="card" style="display:flex;flex-direction:column;gap:7px;">
+        <input id="groqKey" type="password" placeholder="Groq API Key (gsk_...)" />
+        <div class="row">
+          <input id="elevenKey" type="password" placeholder="ElevenLabs API Key" />
+          <input id="voiceId" type="text" placeholder="Voice ID" />
+        </div>
+        <div class="row">
+          <select id="groqModel">
+            <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
+            <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+          </select>
+          <button class="btn btn-pri" id="saveCfgBtn">حفظ</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ASSETS = {
+      resting: ["../public/assets/ultron/ultron_resting.png", "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/ultron/ultron_resting.png"],
+      powered: ["../public/assets/ultron/ultron_powered.png", "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/ultron/ultron_powered.png"],
+      speaking: ["../public/assets/ultron/ultron_speaking.png", "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/ultron/ultron_speaking.png"],
+      powerSfx: ["../public/assets/doom/power.wav", "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/doom/power.wav"],
+      stopSfx: ["../public/assets/doom/interrupt.wav", "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/doom/interrupt.wav"]
+    };
+
+    const $ = (id) => document.getElementById(id);
+    let currentLocationText = "غير محدد";
+    let currentAudio = null;
+
+    function updateClock() {
+      const now = new Date();
+      const fmt = now.toLocaleString("ar-EG", { weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      $("clockLabel").textContent = fmt;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    async function detectLocation() {
+      if (!navigator.geolocation) { $("locLabel").textContent = "الموقع غير مدعوم"; return; }
+      $("locLabel").textContent = "جاري تحديد الموقع...";
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const { latitude: lat, longitude: lon } = pos.coords;
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=ar`);
+          const d = await r.json();
+          currentLocationText = d.display_name || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+        } catch {
+          currentLocationText = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+        }
+        $("locLabel").textContent = currentLocationText.slice(0, 48);
+        localStorage.setItem("DOOM_LAST_LOC", currentLocationText);
+      }, () => {
+        currentLocationText = localStorage.getItem("DOOM_LAST_LOC") || "تم رفض إذن الموقع";
+        $("locLabel").textContent = currentLocationText;
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    }
+    $("locBtn").onclick = detectLocation;
+
+    document.querySelectorAll(".tab-btn").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
+    function switchTab(t) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + t));
+    }
+
+    $("groqKey").value = localStorage.getItem("DOOM_GROQ_KEY") || "";
+    $("elevenKey").value = localStorage.getItem("DOOM_ELEVEN_KEY") || "";
+    $("voiceId").value = localStorage.getItem("DOOM_VOICE_ID") || "21m00Tcm4TlvDq8ikWAM";
+    $("groqModel").value = localStorage.getItem("DOOM_GROQ_MODEL") || "openai/gpt-oss-120b";
+    $("saveCfgBtn").onclick = () => {
+      localStorage.setItem("DOOM_GROQ_KEY", $("groqKey").value.trim());
+      localStorage.setItem("DOOM_ELEVEN_KEY", $("elevenKey").value.trim());
+      localStorage.setItem("DOOM_VOICE_ID", $("voiceId").value.trim() || "21m00Tcm4TlvDq8ikWAM");
+      localStorage.setItem("DOOM_GROQ_MODEL", $("groqModel").value);
+      addLog("sys", "تم حفظ المفاتيح محلياً.");
+    };
+
+    function playSfx(list) {
+      const a = new Audio(list[0]);
+      a.onerror = () => { const b = new Audio(list[1]); b.play().catch(() => {}); };
+      a.play().catch(() => {});
+    }
+    function loadAvatar(key, idx = 0) {
+      const arr = ASSETS[key] || ASSETS.resting;
+      if (idx >= arr.length) { $("avatarImg").style.display = "none"; $("coreDot").style.display = "block"; return; }
+      $("avatarImg").onload = () => { $("avatarImg").style.display = "block"; $("coreDot").style.display = "none"; };
+      $("avatarImg").onerror = () => loadAvatar(key, idx + 1);
+      $("avatarImg").src = arr[idx];
+    }
+    function setState(mode, txt) {
+      $("statePill").className = "pill " + mode;
+      $("statePill").textContent = mode.toUpperCase();
+      $("statusText").textContent = txt;
+      loadAvatar(mode === "speaking" ? "speaking" : (mode === "listening" || mode === "thinking" ? "powered" : "resting"));
+    }
+    setState("idle", "جاهز");
+    playSfx(ASSETS.powerSfx);
+
+    function addLog(role, text, sender) {
+      const d = document.createElement("div");
+      d.className = "msg " + role;
+      d.innerHTML = `<div class="sender">${sender || (role === "user" ? "YOU" : role === "ai" ? "DOOM" : "SYS")}</div><div></div>`;
+      d.lastChild.textContent = text;
+      $("log").appendChild(d);
+      $("log").scrollTop = $("log").scrollHeight;
+    }
+
+    function syncBridgeBadge() {
+      const ok = Boolean(window.AndroidBridge);
+      $("bridgeBadge").textContent = ok ? "BRIDGE: ON" : "BRIDGE: OFF";
+    }
+    syncBridgeBadge();
+
+    function renderNotifications(jsonStr) {
+      try {
+        const items = JSON.parse(jsonStr || "[]");
+        $("notifList").innerHTML = items.length ? "" : `<div class="card">لا توجد إشعارات حديثة.</div>`;
+        items.forEach((n) => {
+          const el = document.createElement("div");
+          el.className = "card";
+          el.innerHTML = `<strong>${n.app || "App"}</strong><div style="font-size:12px;">${n.title || ""} — ${n.text || ""}</div>`;
+          $("notifList").appendChild(el);
+        });
+      } catch {}
+    }
+
+    window.DOOM_NATIVE = {
+      onNotifications: (jsonStr) => renderNotifications(jsonStr),
+      onWakeWord: (phrase) => {
+        addLog("sys", `Wake Word من Kotlin: ${phrase}`, "BRIDGE");
+        startSingleListen();
+      }
+    };
+
+    function openAndroidApp(pkg) {
+      if (!pkg) return;
+      if (window.AndroidBridge?.openApp) {
+        window.AndroidBridge.openApp(pkg);
+        addLog("sys", `تم إرسال طلب فتح ${pkg} للجسر.`, "BRIDGE");
+      } else {
+        addLog("sys", `تعذر فتح ${pkg}: يلزم AndroidBridge داخل APK.`, "BRIDGE");
+      }
+    }
+
+    function sendUiAction(cmd) {
+      if (!cmd) return;
+      if (window.AndroidBridge?.performUiAction) {
+        window.AndroidBridge.performUiAction(cmd);
+        addLog("sys", `تم إرسال أمر التفاعل: ${cmd}`, "BRIDGE");
+      } else {
+        addLog("sys", `التفاعل داخل التطبيقات يتطلب AccessibilityService في Kotlin.`, "BRIDGE");
+      }
+    }
+
+    function readNotificationsBridge() {
+      syncBridgeBadge();
+      if (window.AndroidBridge?.getNotifications) {
+        const raw = window.AndroidBridge.getNotifications();
+        renderNotifications(raw);
+        return raw;
+      } else {
+        addLog("sys", "قراءة الإشعارات غير متاحة في المتصفح (تحتاج NotificationListenerService في APK).", "BRIDGE");
+        return "[]";
+      }
+    }
+
+    $("openAppBtn").onclick = () => openAndroidApp($("pkgInput").value.trim());
+    $("uiActionBtn").onclick = () => sendUiAction($("uiActionInput").value.trim());
+    $("refreshNotifBtn").onclick = () => readNotificationsBridge();
+
+    async function runDiagnostics(echoToChat = false) {
+      switchTab("diag");
+      const list = $("diagList");
+      list.innerHTML = `<div class="card">جاري الفحص...</div>`;
+      const checks = [];
+      checks.push(["Clock/Date", "OK", $("clockLabel").textContent]);
+      checks.push(["Location", currentLocationText !== "غير محدد" ? "OK" : "WARN", currentLocationText]);
+      checks.push(["AndroidBridge", window.AndroidBridge ? "OK" : "WARN", window.AndroidBridge ? "متصل" : "غير متصل"]);
+
+      const gKey = (localStorage.getItem("DOOM_GROQ_KEY") || "").trim();
+      if (!gKey) checks.push(["Groq API", "FAIL", "المفتاح غير محفوظ"]);
+      else {
+        const t0 = performance.now();
+        try {
+          const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${gKey}` } });
+          checks.push(["Groq API", r.ok ? "OK" : "FAIL", `HTTP ${r.status} · ${Math.round(performance.now() - t0)}ms`]);
+        } catch (e) { checks.push(["Groq API", "FAIL", e.message]); }
+      }
+
+      const eKey = (localStorage.getItem("DOOM_ELEVEN_KEY") || "").trim();
+      if (!eKey) checks.push(["ElevenLabs API", "WARN", "غير مضبوط (fallback صوت الجهاز)"]);
+      else {
+        const t0 = performance.now();
+        try {
+          const r = await fetch("https://api.elevenlabs.io/v1/user", { headers: { "xi-api-key": eKey } });
+          checks.push(["ElevenLabs API", r.ok ? "OK" : "FAIL", `HTTP ${r.status} · ${Math.round(performance.now() - t0)}ms`]);
+        } catch (e) { checks.push(["ElevenLabs API", "FAIL", e.message]); }
+      }
+
+      list.innerHTML = "";
+      checks.forEach(([k, st, d]) => {
+        const el = document.createElement("div");
+        el.className = "card";
+        el.innerHTML = `<div style="display:flex;justify-content:space-between;"><strong>${k}</strong><span class="pill">${st}</span></div><div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${d}</div>`;
+        list.appendChild(el);
+      });
+      if (echoToChat) {
+        switchTab("hud");
+        addLog("ai", checks.map(c => `${c[0]}: ${c[1]} (${c[2]})`).join("\n"), "DOOM // DIAG");
+      }
+    }
+    $("runDiagBtn").onclick = () => runDiagnostics(false);
+    $("runDiagQuick").onclick = () => runDiagnostics(true);
+
+    function stopAll() {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      playSfx(ASSETS.stopSfx);
+      setState("idle", "متوقف");
+    }
+    $("stopBtn").onclick = stopAll;
+
+    async function speak(text) {
+      const eKey = (localStorage.getItem("DOOM_ELEVEN_KEY") || "").trim();
+      const vId = (localStorage.getItem("DOOM_VOICE_ID") || "21m00Tcm4TlvDq8ikWAM").trim();
+      const fallback = () => {
+        if (!("speechSynthesis" in window)) return setState("idle", "جاهز");
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text); u.lang = "ar-EG";
+        u.onend = () => setState("idle", "جاهز");
+        u.onerror = () => setState("idle", "جاهز");
+        setState("speaking", "يتحدث..."); speechSynthesis.speak(u);
+      };
+      if (!eKey) return fallback();
+      try {
+        setState("speaking", "يتحدث (ElevenLabs)...");
+        const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(vId)}`, {
+          method: "POST", headers: { "Content-Type": "application/json", "xi-api-key": eKey },
+          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" })
+        });
+        if (!r.ok) throw new Error();
+        const url = URL.createObjectURL(await r.blob());
+        currentAudio = new Audio(url);
+        currentAudio.onended = () => { URL.revokeObjectURL(url); setState("idle", "جاهز"); };
+        await currentAudio.play();
+      } catch { fallback(); }
+    }
+
+    async function handlePrompt(text) {
+      const clean = (text || "").trim();
+      if (!clean) return;
+      addLog("user", clean);
+
+      if (/(الساعة|الوقت|التاريخ)/i.test(clean)) {
+        const msg = `الوقت والتاريخ الآن: ${$("clockLabel").textContent}`;
+        addLog("ai", msg); return speak(msg);
+      }
+      if (/(مكاني|عنواني|فين أنا|الموقع)/i.test(clean)) {
+        const msg = `الموقع المسجل حالياً: ${currentLocationText}`;
+        addLog("ai", msg); return speak(msg);
+      }
+      if (/(اقرأ الإشعارات|الإشعارات|اشعارات)/i.test(clean)) {
+        const raw = readNotificationsBridge();
+        let summary = "لا توجد إشعارات متاحة أو الجسر غير متصل.";
+        try {
+          const arr = JSON.parse(raw || "[]");
+          if (arr.length) summary = arr.slice(0, 5).map(n => `${n.app || "تطبيق"}: ${n.title || ""} ${n.text || ""}`).join(" | ");
+        } catch {}
+        addLog("ai", summary);
+        return speak(summary);
+      }
+      const openMatch = clean.match(/(?:افتح|شغل)\s+(.+)/i);
+      if (openMatch) {
+        const target = openMatch[1].trim();
+        openAndroidApp(target);
+        const msg = `جاري محاولة فتح ${target}.`;
+        addLog("ai", msg);
+        return speak(msg);
+      }
+      if (/(افحص نفسك|فحص حقيقي|diagnostics)/i.test(clean)) return runDiagnostics(true);
+
+      const gKey = (localStorage.getItem("DOOM_GROQ_KEY") || "").trim();
+      if (!gKey) { addLog("ai", "أدخل مفتاح Groq من الإعدادات أولاً."); return; }
+
+      setState("thinking", "جاري التحليل...");
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${gKey}` },
+        body: JSON.stringify({
+          model: localStorage.getItem("DOOM_GROQ_MODEL") || "openai/gpt-oss-120b",
+          messages: [
+            { role: "system", content: `أنت DOOM. الوقت: ${$("clockLabel").textContent}. الموقع: ${currentLocationText}. أجب باختصار.` },
+            { role: "user", content: clean }
+          ],
+          temperature: 0.5
+        })
+      });
+      const d = await r.json();
+      const reply = d?.choices?.[0]?.message?.content?.trim() || "تعذر الحصول على رد.";
+      addLog("ai", reply);
+      await speak(reply);
+    }
+
+    $("sendBtn").onclick = () => { const t = $("textInput").value; $("textInput").value = ""; handlePrompt(t); };
+    $("textInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sendBtn").click(); });
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    function startSingleListen() {
+      if (!SpeechRec) return alert("التعرف الصوتي غير مدعوم");
+      const rec = new SpeechRec(); rec.lang = "ar-EG";
+      setState("listening", "جاري الاستماع...");
+      rec.onresult = (e) => handlePrompt(e.results[0][0].transcript);
+      rec.onerror = () => setState("idle", "خطأ مايك");
+      rec.onend = () => { if ($("statePill").textContent === "LISTENING") setState("idle", "جاهز"); };
+      rec.start();
+    }
+    $("micBtn").onclick = startSingleListen;
+
+    let wakeOn = false, wakeRec = null;
+    $("wakeBtn").onclick = () => {
+      if (!SpeechRec) return alert("التعرف الصوتي غير مدعوم");
+      wakeOn = !wakeOn;
+      $("wakeBtn").textContent = wakeOn ? "Wake: ON" : "Wake: OFF";
+      if (!wakeOn) { try { wakeRec?.stop(); } catch {} return; }
+      const loop = () => {
+        if (!wakeOn) return;
+        wakeRec = new SpeechRec(); wakeRec.lang = "ar-EG";
+        wakeRec.onresult = (e) => {
+          const h = e.results[0][0].transcript || "";
+          if (/(دوم|doom)/i.test(h)) {
+            const cmd = h.replace(/(دوم|doom)/gi, "").trim();
+            if (cmd) handlePrompt(cmd); else startSingleListen();
+          }
+        };
+        wakeRec.onend = () => { if (wakeOn) setTimeout(loop, 400); };
+        wakeRec.onerror = () => { if (wakeOn) setTimeout(loop, 800); };
+        try { wakeRec.start(); } catch {}
+      };
+      loop();
+    };
+  </script>
+</body>
+</html>
