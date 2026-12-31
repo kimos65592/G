@@ -158,11 +158,14 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        DoomNotificationListener.setOnNotificationsUpdated(json -> runOnUiThread(() -> {
-            if (webView != null && androidBridge != null) {
-                androidBridge.pushNotificationsToWeb(json);
-            }
-        }));
+        DoomNotificationListener.setOnNotificationsUpdated(json -> {
+            runOnUiThread(() -> {
+                if (webView != null && androidBridge != null) {
+                    androidBridge.pushNotificationsToWeb(json);
+                }
+            });
+            return kotlin.Unit.INSTANCE;
+        });
         setContentView(webView);
         webView.loadUrl(WEB_URL);
     }
