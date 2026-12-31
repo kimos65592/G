@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>DOOM</title>
+  <style>
+    :root {
+      --bg: #040807;
+      --panel: #09110e;
+      --panel2: #0d1813;
+      --border: #1b3429;
+      --border-b: #386c53;
+      --pri: #59e59c;
+      --pri-dim: #359e69;
+      --acc: #9cf8b5;
+      --acc2: #e4ba75;
+      --green: #52d79d;
+      --red: #ff4d5e;
+      --text: #d6d9de;
+      --text-dim: #7b7f88;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(89, 229, 156, 0.08) 0%, transparent 45%),
+        linear-gradient(180deg, #060c0a 0%, var(--bg) 100%);
+      padding: 10px;
+      gap: 10px;
+    }
+
+    /* Top HUD Bar */
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: inset 0 0 18px rgba(89, 229, 156, 0.04);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--pri);
+      font-size: 14px;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pri);
+      box-shadow: 0 0 10px var(--pri);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .state-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-b);
+      background: var(--panel2);
+      color: var(--pri);
+      transition: all 0.2s ease;
+    }
+
+    .state-pill.listening {
+      color: var(--green);
+      border-color: var(--green);
+      box-shadow: 0 0 10px rgba(82, 215, 157, 0.25);
+    }
+
+    .state-pill.thinking {
+      color: var(--acc2);
+      border-color: var(--acc2);
+      box-shadow: 0 0 10px rgba(228, 186, 117, 0.25);
+    }
+
+    .state-pill.speaking {
+      color: var(--acc);
+      border-color: var(--acc);
+      box-shadow: 0 0 12px rgba(156, 248, 181, 0.3);
+    }
+
+    .icon-btn {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      border-color: var(--pri);
+      color: var(--pri);
+    }
+
+    /* Settings Drawer */
+    .settings-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border-b);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .settings-panel.open {
+      display: flex;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input, select {
+      flex: 1;
+      min-width: 0;
+      background: #040807;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--pri);
+    }
+
+    /* Avatar Stage */
+    .stage {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(89, 229, 156, 0.09) 0%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .avatar-ring {
+      position: relative;
+      width: 168px;
+      height: 168px;
+      border-radius: 50%;
+      padding: 5px;
+      border: 2px solid var(--border-b);
+      background: #050a08;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .avatar-ring.listening {
+      border-color: var(--green);
+      box-shadow: 0 0 26px rgba(82, 215, 157, 0.35), inset 0 0 18px rgba(82, 215, 157, 0.15);
+    }
+
+    .avatar-ring.thinking {
+      border-color: var(--acc2);
+      box-shadow: 0 0 26px rgba(228, 186, 117, 0.35), inset 0 0 18px rgba(228, 186, 117, 0.15);
+    }
+
+    .avatar-ring.speaking {
+      border-color: var(--acc);
+      box-shadow: 0 0 32px rgba(156, 248, 181, 0.42), inset 0 0 20px rgba(156, 248, 181, 0.18);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.025); }
+    }
+
+    .avatar-ring img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .core-fallback {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2px solid var(--pri);
+      box-shadow: 0 0 20px var(--pri-dim), inset 0 0 14px var(--pri-dim);
+      background: radial-gradient(circle, var(--acc) 0%, var(--pri-dim) 60%, transparent 100%);
+    }
+
+    .status-line {
+      font-size: 12px;
+      color: var(--text-dim);
+      letter-spacing: 0.4px;
+    }
+
+    /* Chat Log */
+    #log {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      line-height: 1.65;
+      word-wrap: break-word;
+    }
+
+    .msg.user {
+      border-right: 3px solid var(--acc2);
+      align-self: flex-start;
+      max-width: 92%;
+    }
+
+    .msg.ai {
+      border-right: 3px solid var(--pri);
+      align-self: stretch;
+    }
+
+    .msg .sender {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-bottom: 3px;
+      color: var(--pri);
+    }
+
+    .msg.user .sender {
+      color: var(--acc2);
+    }
+
+    /* Composer */
+    .composer {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-pri {
+      background: var(--pri);
+      color: #040807;
+    }
+
+    .btn-pri:active {
+      background: var(--acc);
+    }
+
+    .btn-mic {
+      background: var(--panel2);
+      color: var(--pri);
+      border-color: var(--border-b);
+      padding: 10px 13px;
+      font-size: 15px;
+    }
+
+    .btn-stop {
+      background: rgba(255, 77, 94, 0.14);
+      color: var(--red);
+      border-color: rgba(255, 77, 94, 0.45);
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud-top">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>DOOM // OS</span>
+    </div>
+    <div class="hud-actions">
+      <span class="state-pill" id="statePill">IDLE</span>
+      <button class="icon-btn" id="toggleSettings">الإعدادات</button>
+    </div>
+  </div>
+
+  <div class="settings-panel" id="settingsPanel">
+    <input id="groqKey" type="password" placeholder="Groq API Key (gsk_...)" />
+    <div class="row">
+      <input id="elevenKey" type="password" placeholder="ElevenLabs API Key" />
+      <input id="voiceId" type="text" placeholder="Voice ID" />
+    </div>
+    <div class="row">
+      <select id="groqModel">
+        <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
+        <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+      </select>
+      <button class="btn btn-pri" id="saveKeys">حفظ وإغلاق</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="avatar-ring" id="avatarRing">
+      <img id="avatarImg" alt="DOOM" />
+      <div class="core-fallback" id="coreFallback"></div>
+    </div>
+    <div class="status-line" id="statusLine">جاهز لتلقي الأوامر</div>
+  </div>
+
+  <div id="log"></div>
+
+  <div class="composer">
+    <input id="textInput" type="text" placeholder="اكتب أمرك هنا..." />
+    <button class="btn btn-pri" id="sendBtn">إرسال</button>
+    <button class="btn btn-mic" id="micBtn" title="تكلّم">🎙️</button>
+    <button class="btn btn-stop" id="stopBtn" title="إيقاف">■</button>
+  </div>
+
+  <script>
+    const ASSETS = {
+      resting: [
+        "../public/assets/ultron/ultron_resting.png",
+        "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/ultron/ultron_resting.png"
+      ],
+      powered: [
+        "../public/assets/ultron/ultron_powered.png",
+        "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/ultron/ultron_powered.png"
+      ],
+      speaking: [
+        "../public/assets/ultron/ultron_speaking.png",
+        "https://raw.githubusercontent.com/kimos65592/G/main/public/assets/ultron/ultron_speaking.png"
+      ]
+    };
+
+    const avatarImg = document.getElementById("avatarImg");
+    const coreFallback = document.getElementById("coreFallback");
+    const avatarRing = document.getElementById("avatarRing");
+    const statePill = document.getElementById("statePill");
+    const statusLine = document.getElementById("statusLine");
+    const logEl = document.getElementById("log");
+
+    const groqInput = document.getElementById("groqKey");
+    const elevenInput = document.getElementById("elevenKey");
+    const voiceInput = document.getElementById("voiceId");
+    const modelSelect = document.getElementById("groqModel");
+    const settingsPanel = document.getElementById("settingsPanel");
+
+    groqInput.value = localStorage.getItem("DOOM_GROQ_KEY") || "";
+    elevenInput.value = localStorage.getItem("DOOM_ELEVEN_KEY") || "";
+    voiceInput.value = localStorage.getItem("DOOM_VOICE_ID") || "21m00Tcm4TlvDq8ikWAM";
+    modelSelect.value = localStorage.getItem("DOOM_GROQ_MODEL") || "openai/gpt-oss-120b";
+
+    if (!groqInput.value) settingsPanel.classList.add("open");
+
+    document.getElementById("toggleSettings").onclick = () => settingsPanel.classList.toggle("open");
+    document.getElementById("saveKeys").onclick = () => {
+      localStorage.setItem("DOOM_GROQ_KEY", groqInput.value.trim());
+      localStorage.setItem("DOOM_ELEVEN_KEY", elevenInput.value.trim());
+      localStorage.setItem("DOOM_VOICE_ID", voiceInput.value.trim() || "21m00Tcm4TlvDq8ikWAM");
+      localStorage.setItem("DOOM_GROQ_MODEL", modelSelect.value);
+      settingsPanel.classList.remove("open");
+      setState("idle", "تم حفظ الإعدادات");
+    };
+
+    function loadAvatar(key, idx = 0) {
+      const list = ASSETS[key] || ASSETS.resting;
+      if (idx >= list.length) {
+        avatarImg.style.display = "none";
+        coreFallback.style.display = "block";
+        return;
+      }
+      avatarImg.onload = () => {
+        avatarImg.style.display = "block";
+        coreFallback.style.display = "none";
+      };
+      avatarImg.onerror = () => loadAvatar(key, idx + 1);
+      avatarImg.src = list[idx];
+    }
+
+    function setState(mode, text) {
+      avatarRing.classList.remove("listening", "thinking", "speaking");
+      statePill.classList.remove("listening", "thinking", "speaking");
+
+      if (mode === "listening") {
+        avatarRing.classList.add("listening");
+        statePill.classList.add("listening");
+        statePill.textContent = "LISTENING";
+        loadAvatar("powered");
+      } else if (mode === "thinking") {
+        avatarRing.classList.add("thinking");
+        statePill.classList.add("thinking");
+        statePill.textContent = "THINKING";
+        loadAvatar("powered");
+      } else if (mode === "speaking") {
+        avatarRing.classList.add("speaking");
+        statePill.classList.add("speaking");
+        statePill.textContent = "SPEAKING";
+        loadAvatar("speaking");
+      } else {
+        statePill.textContent = "IDLE";
+        loadAvatar("resting");
+      }
+      statusLine.textContent = text;
+    }
+
+    setState("idle", "جاهز لتلقي الأوامر");
+
+    function addMsg(role, text) {
+      const d = document.createElement("div");
+      d.className = `msg ${role}`;
+      const sender = document.createElement("div");
+      sender.className = "sender";
+      sender.textContent = role === "user" ? "YOU" : "DOOM";
+      const body = document.createElement("div");
+      body.textContent = text;
+      d.appendChild(sender);
+      d.appendChild(body);
+      logEl.appendChild(d);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    let currentAudio = null;
+    function stopAudio() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      setState("idle", "جاهز لتلقي الأوامر");
+    }
+    document.getElementById("stopBtn").onclick = stopAudio;
+
+    function speakFallback(text) {
+      if (!("speechSynthesis" in window)) return setState("idle", "جاهز لتلقي الأوامر");
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ar-EG";
+      u.onend = () => setState("idle", "جاهز لتلقي الأوامر");
+      u.onerror = () => setState("idle", "جاهز لتلقي الأوامر");
+      setState("speaking", "يتحدث (الجهاز)...");
+      speechSynthesis.speak(u);
+    }
+
+    async function speakElevenLabs(text) {
+      const key = (localStorage.getItem("DOOM_ELEVEN_KEY") || elevenInput.value || "").trim();
+      const voiceId = (localStorage.getItem("DOOM_VOICE_ID") || voiceInput.value || "21m00Tcm4TlvDq8ikWAM").trim();
+      if (!key) return speakFallback(text);
+
+      try {
+        setState("speaking", "يتحدث (ElevenLabs)...");
+        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "xi-api-key": key },
+          body: JSON.stringify({ text, model_id: "eleven_multilingual_v2" })
+        });
+        if (!res.ok) throw new Error("ElevenLabs error");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        stopAudio();
+        setState("speaking", "يتحدث (ElevenLabs)...");
+        currentAudio = new Audio(url);
+        currentAudio.onended = () => {
+          URL.revokeObjectURL(url);
+          setState("idle", "جاهز لتلقي الأوامر");
+        };
+        await currentAudio.play();
+      } catch {
+        speakFallback(text);
+      }
+    }
+
+    async function askGroq(prompt) {
+      const key = (localStorage.getItem("DOOM_GROQ_KEY") || groqInput.value || "").trim();
+      const model = localStorage.getItem("DOOM_GROQ_MODEL") || modelSelect.value;
+      if (!key) return "افتح الإعدادات وأدخل مفتاح Groq أولاً.";
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: "أنت مساعد صوتي باسم DOOM. أجب باختصار وبأسلوب واضح ومناسب للنطق." },
+            { role: "user", content: prompt }
+          ],
+          temperature: 0.6
+        })
+      });
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content?.trim() || "تعذر الحصول على رد من Groq.";
+    }
+
+    async function handlePrompt(text) {
+      if (!text.trim()) return;
+      addMsg("user", text);
+      setState("thinking", "جاري التحليل...");
+      const reply = await askGroq(text);
+      addMsg("ai", reply);
+      await speakElevenLabs(reply);
+    }
+
+    const textInput = document.getElementById("textInput");
+    document.getElementById("sendBtn").onclick = () => {
+      const t = textInput.value.trim();
+      textInput.value = "";
+      handlePrompt(t);
+    };
+    textInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("sendBtn").click();
+    });
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.getElementById("micBtn").onclick = () => {
+      if (!SpeechRec) return alert("المتصفح لا يدعم التعرف الصوتي");
+      stopAudio();
+      const rec = new SpeechRec();
+      rec.lang = "ar-EG";
+      setState("listening", "جاري الاستماع...");
+      rec.onresult = (e) => handlePrompt(e.results[0][0].transcript);
+      rec.onerror = () => setState("idle", "تعذر التقاط الصوت");
+      rec.onend = () => {
+        if (statePill.textContent === "LISTENING") setState("idle", "جاهز لتلقي الأوامر");
+      };
+      rec.start();
+    };
+  </script>
+</body>
+</html>
