@@ -7,10 +7,10 @@
 
     <!-- مطلوب في Android 11+ / Android 15 لكي يرى getLaunchIntentForPackage هذه التطبيقات -->
     <queries>
-        <package android:name="com.whatsapp" />
-        <package android:name="com.google.android.youtube" />
-        <package android:name="org.telegram.messenger" />
-        <package android:name="com.android.settings" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -28,7 +28,7 @@
         </activity>
 
         <service
-            android:name=".DoomNotificationListener"
+            android:name="com.doom.os.DoomNotificationListener"
             android:exported="false"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -37,7 +37,7 @@
         </service>
 
         <service
-            android:name=".DoomAccessibilityService"
+            android:name="com.doom.os.DoomAccessibilityService"
             android:exported="false"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

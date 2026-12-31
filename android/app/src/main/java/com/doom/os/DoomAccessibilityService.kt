@@ -20,29 +20,49 @@ class DoomAccessibilityService : AccessibilityService() {
     }
 
     fun executeCommand(command: String): Boolean {
+        if (command.length > 200) return false
         val root = rootInActiveWindow ?: return false
         val trimmed = command.trim()
         return when {
             trimmed.startsWith("scroll:", ignoreCase = true) -> {
                 val dir = trimmed.substringAfter(":").trim().lowercase()
-                val action = if (dir == "up") {
-                    AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                } else {
-                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                val action = when (dir) {
+                    "up" -> AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    "down" -> AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    else -> return false
                 }
-                root.performAction(action)
+                performScroll(root, action)
             }
             trimmed.startsWith("click:", ignoreCase = true) -> {
                 val targetText = trimmed.substringAfter(":").trim()
+                if (targetText.isEmpty()) return false
                 val nodes = root.findAccessibilityNodeInfosByText(targetText)
-                val target = nodes.firstOrNull { it.isClickable } ?: nodes.firstOrNull()
-                target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+                nodes.any { node ->
+                    var target: AccessibilityNodeInfo? = node
+                    while (target != null) {
+                        if (target.isClickable &&
+                            target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        ) return@any true
+                        target = target.parent
+                    }
+                    false
+                }
             }
             else -> false
         }
     }
 
+    private fun performScroll(node: AccessibilityNodeInfo, action: Int): Boolean {
+        if (node.isScrollable && node.performAction(action)) return true
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            if (performScroll(child, action)) return true
+        }
+        return false
+    }
+
     companion object {
+        @Volatile
         var instance: DoomAccessibilityService? = null
     }
 }
