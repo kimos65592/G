@@ -105,9 +105,13 @@
         <button class="btn" id="refreshNotifBtn" style="flex:1;">قراءة آخر الإشعارات ( عبر Bridge )</button>
         <span class="pill" id="bridgeBadge">BRIDGE: OFF</span>
       </div>
+      <div class="card row">
+        <button class="btn" id="enableNotifBtn" style="flex:1;">السماح بقراءة الإشعارات</button>
+        <button class="btn" id="enableA11yBtn" style="flex:1;">تفعيل التحكم داخل التطبيقات</button>
+      </div>
       <div class="scroll-list" id="notifList">
         <div class="card" style="font-size:12px;color:var(--text-dim);">
-          قراءة الإشعارات وفتح التطبيقات والتفاعل داخلها تحتاج ربط <code>window.AndroidBridge</code> داخل الـ APK (NotificationListenerService + AccessibilityService).
+          اسمح بقراءة الإشعارات أو فعّل إمكانية الوصول من الأزرار أعلاه لاستخدام هذه الميزات.
         </div>
       </div>
     </section>
@@ -240,7 +244,12 @@
         items.forEach((n) => {
           const el = document.createElement("div");
           el.className = "card";
-          el.innerHTML = `<strong>${n.app || "App"}</strong><div style="font-size:12px;">${n.title || ""} — ${n.text || ""}</div>`;
+          const app = document.createElement("strong");
+          app.textContent = n.app || "App";
+          const detail = document.createElement("div");
+          detail.style.fontSize = "12px";
+          detail.textContent = `${n.title || ""} — ${n.text || ""}`;
+          el.append(app, detail);
           $("notifList").appendChild(el);
         });
       } catch {}
@@ -248,6 +257,7 @@
 
     window.DOOM_NATIVE = {
       onNotifications: (jsonStr) => renderNotifications(jsonStr),
+      onPermissionsChanged: syncBridgeBadge,
       onWakeWord: (phrase) => {
         addLog("sys", `Wake Word من Kotlin: ${phrase}`, "BRIDGE");
         startSingleListen();
@@ -257,8 +267,8 @@
     function openAndroidApp(pkg) {
       if (!pkg) return;
       if (window.AndroidBridge?.openApp) {
-        window.AndroidBridge.openApp(pkg);
-        addLog("sys", `تم إرسال طلب فتح ${pkg} للجسر.`, "BRIDGE");
+        const opened = window.AndroidBridge.openApp(pkg);
+        addLog("sys", opened ? `تم فتح ${pkg}.` : `لم أستطع العثور على التطبيق ${pkg}.`, "BRIDGE");
       } else {
         addLog("sys", `تعذر فتح ${pkg}: يلزم AndroidBridge داخل APK.`, "BRIDGE");
       }
@@ -267,8 +277,12 @@
     function sendUiAction(cmd) {
       if (!cmd) return;
       if (window.AndroidBridge?.performUiAction) {
-        window.AndroidBridge.performUiAction(cmd);
-        addLog("sys", `تم إرسال أمر التفاعل: ${cmd}`, "BRIDGE");
+        if (!window.AndroidBridge.hasAccessibilityAccess()) {
+          addLog("sys", "فعّل خدمة إمكانية الوصول من الزر أدناه أولاً.", "BRIDGE");
+          return;
+        }
+        const completed = window.AndroidBridge.performUiAction(cmd);
+        addLog("sys", completed ? `تم تنفيذ الأمر: ${cmd}` : `تعذر تنفيذ الأمر: ${cmd}`, "BRIDGE");
       } else {
         addLog("sys", `التفاعل داخل التطبيقات يتطلب AccessibilityService في Kotlin.`, "BRIDGE");
       }
@@ -277,6 +291,10 @@
     function readNotificationsBridge() {
       syncBridgeBadge();
       if (window.AndroidBridge?.getNotifications) {
+        if (!window.AndroidBridge.hasNotificationAccess()) {
+          addLog("sys", "اسمح بقراءة الإشعارات من الزر أدناه أولاً.", "BRIDGE");
+          return "[]";
+        }
         const raw = window.AndroidBridge.getNotifications();
         renderNotifications(raw);
         return raw;
@@ -289,6 +307,20 @@
     $("openAppBtn").onclick = () => openAndroidApp($("pkgInput").value.trim());
     $("uiActionBtn").onclick = () => sendUiAction($("uiActionInput").value.trim());
     $("refreshNotifBtn").onclick = () => readNotificationsBridge();
+    $("enableNotifBtn").onclick = () => {
+      if (window.AndroidBridge?.openNotificationAccessSettings) {
+        window.AndroidBridge.openNotificationAccessSettings();
+      } else {
+        addLog("sys", "إعدادات أذونات Android متاحة داخل تطبيق الهاتف فقط.", "BRIDGE");
+      }
+    };
+    $("enableA11yBtn").onclick = () => {
+      if (window.AndroidBridge?.openAccessibilitySettings) {
+        window.AndroidBridge.openAccessibilitySettings();
+      } else {
+        addLog("sys", "إعدادات أذونات Android متاحة داخل تطبيق الهاتف فقط.", "BRIDGE");
+      }
+    };
 
     async function runDiagnostics(echoToChat = false) {
       switchTab("diag");

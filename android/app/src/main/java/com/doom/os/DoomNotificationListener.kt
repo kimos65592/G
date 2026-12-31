@@ -37,8 +37,11 @@ class DoomNotificationListener : NotificationListenerService() {
 
     companion object {
         val latestNotifications = CopyOnWriteArrayList<CapturedNotification>()
+        @JvmStatic
+        @Volatile
         var onNotificationsUpdated: ((String) -> Unit)? = null
 
+        @JvmStatic
         fun toJsonArray(): String {
             val arr = JSONArray()
             for (n in latestNotifications) {

@@ -1,9 +1,11 @@
 package com.doom.os // غيّرها إلى package مشروعك الحقيقي
 
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONArray
@@ -40,6 +42,7 @@ class AndroidBridge(
 
     @JavascriptInterface
     fun getNotifications(): String {
+        if (!hasNotificationAccess()) return "[]"
         val list = DoomNotificationListener.latestNotifications
         val arr = JSONArray()
         for (item in list) {
@@ -57,6 +60,52 @@ class AndroidBridge(
     fun performUiAction(command: String): Boolean {
         return DoomAccessibilityService.instance?.executeCommand(command)
             ?: onUiAction(command)
+    }
+
+    @JavascriptInterface
+    fun hasNotificationAccess(): Boolean {
+        val enabledListeners = Settings.Secure.getString(
+            webView.context.contentResolver,
+            "enabled_notification_listeners"
+        ).orEmpty()
+        val listener = ComponentName(webView.context, DoomNotificationListener::class.java)
+        return enabledListeners.split(':').any {
+            ComponentName.unflattenFromString(it) == listener
+        }
+    }
+
+    @JavascriptInterface
+    fun openNotificationAccessSettings() {
+        mainHandler.post {
+            webView.context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+    }
+
+    @JavascriptInterface
+    fun hasAccessibilityAccess(): Boolean {
+        val context = webView.context
+        if (Settings.Secure.getInt(
+                context.contentResolver,
+                Settings.Secure.ACCESSIBILITY_ENABLED,
+                0
+            ) != 1
+        ) return false
+
+        val enabledServices = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val service = ComponentName(context, DoomAccessibilityService::class.java)
+        return enabledServices.split(':').any {
+            ComponentName.unflattenFromString(it) == service
+        }
+    }
+
+    @JavascriptInterface
+    fun openAccessibilitySettings() {
+        mainHandler.post {
+            webView.context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
     }
 
     fun pushNotificationsToWeb(jsonArrayStr: String) {
