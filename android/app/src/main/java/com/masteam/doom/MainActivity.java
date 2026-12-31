@@ -13,7 +13,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 public class MainActivity extends AppCompatActivity {
-    private static final String WEB_URL = "https://YOUR_USERNAME.github.io/YOUR_REPO/web/";
+    private static final String WEB_URL = "https://raw.githack.com/kimos65592/G/refs/heads/main/web/index.html?token=GHSAT0AAAAAAEU5Y74KTHGE5ZR3EG2U6RLY2ZWCBBQ";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
